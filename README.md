@@ -16,3 +16,6 @@
 | 12 | [Chimera Gate](steganography/12-chimera-gate.md) | Steganography | Easy | 100 | 2026-12-19 |
 | 13 | [Covert Pixel Dispatcher](steganography/13-covert-pixel-dispatcher.md) | Steganography | Medium | 200 | 2026-12-19 |
 | 14 | [Silent Resonance](steganography/14-silent-resonance.md) | Steganography | Hard | 300 | 2026-12-19 |
+| 15 | [Shadow Courier](mobile/15-shadow-courier.md) | Mobile Security | Easy | 100 | 2026-12-19 |
+| 16 | [Rogue MDM Core](mobile/16-rogue-mdm-core.md) | Mobile Security | Medium | 200 | 2026-12-19 |
+| 17 | [Stealth DRM Guard](mobile/17-stealth-drm-guard.md) | Mobile Security | Hard | 300 | 2026-12-19 |
