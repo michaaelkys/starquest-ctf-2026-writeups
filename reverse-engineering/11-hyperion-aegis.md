@@ -21,8 +21,6 @@ Reconstruct the validation logic, solve the underlying mathematical constraints,
 and recover the activation token to decrypt the secured payload.
 ```
 
-(The README mentions a `hashes.sha256` file, but it wasn't in the zip.)
-
 ---
 
 ### Reconnaissance

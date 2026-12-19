@@ -14,7 +14,7 @@ One file, `badge_verification.png`: an employee badge image (AETHEL COGNITIVE SY
 ---
 
 ### Reconnaissance
-Mik's `xxd | tail` showed the end of the file was not PNG data. It was ZIP structures:
+Running `xxd | tail` showed the end of the file was not PNG data. It was ZIP structures:
 
 ```text
 ... weights_manifest.json PK\x01\x02 ... model_weights_slice.bin PK\x05\x06 ...

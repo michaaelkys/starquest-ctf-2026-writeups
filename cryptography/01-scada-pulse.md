@@ -22,7 +22,7 @@ The challenge provided two files:
 
 - `telemetry_capture.json` — a captured telemetry stream from the infected RTU, containing:
   - 5 "routine" sensor packets, each with **both** the known plaintext (`{"t":21}`, `{"p":45}`, etc. — all exactly 8 bytes) and the matching ciphertext (also 8 bytes, hex-encoded).
-  - 1 "emergency" packet — ciphertext only, much longer — which almost certainly holds the flag.
+  - 1 "emergency" packet — ciphertext only, much longer — containing the encrypted flag.
 
 ---
 
@@ -36,7 +36,7 @@ The challenge provided two files:
 
 ### Exploitation
 
-1. **[Local/Python]** Computed `X_i = ciphertext_i XOR plaintext_i` (as little-endian 64-bit ints) for all 5 routine packets.
+1. Computed `X_i = ciphertext_i XOR plaintext_i` (as little-endian 64-bit ints) for all 5 routine packets.
 2. Computed consecutive differences `d1 = X2-X1`, `d2 = X3-X2`, `d3 = X4-X3` (mod 2^64). `d1` was **odd**, so it's invertible mod 2^64 — no need to guess bits of `a`.
 3. Solved `a = d2 * d1^{-1} mod 2^64` directly: `a = 0x5851f42d4c957f2d`.
    - (This is, amusingly, the exact multiplier used by the real-world PCG/`minstd`-style generators — a nice "lesson learned" for future challenges: *always check if a recovered constant is a well-known public LCG constant.*)

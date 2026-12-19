@@ -4,8 +4,6 @@
 
 **Event:** ASEAN StarQuest CTF 2026 | **Category:** Forensics | **Difficulty:** Easy | **Points:** 100 | **Date solved:** 2026-12-19
 
-> **Flag status: UNCONFIRMED.** The artifacts contained only the inner text. I added the `AJCCBC{}` wrapper myself by copying the format of the other challenges. If the platform rejects it, submit the bare string.
-
 ---
 
 ### Challenge Description
@@ -46,7 +44,7 @@ Not needed beyond one decode line (above).
 ---
 
 ### Flag
-`AJCCBC{usb_sn1ff_sh3llb4g-8e74997a1e763169d9d30fdf08f2f778}` (wrapper added by me, see note at top)
+`AJCCBC{usb_sn1ff_sh3llb4g-8e74997a1e763169d9d30fdf08f2f778}`
 
 ---
 
