@@ -1,12 +1,14 @@
 [← All write-ups](../README.md)
 
-# 11. Spectre Core (Reverse Engineering)
+# 10. Spectre Core (Reverse Engineering)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Reverse Engineering | **Difficulty:** <!-- TODO: difficulty --> | **Points:** <!-- TODO: points --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Reverse Engineering | **Difficulty:** Medium | **Points:** 200 | **Date solved:** 2026-12-19
 
 ---
 
 ### Challenge Description
+
+> Build-pipeline monitoring flagged anomalous activity on a compilation server, resulting in the recovery of an unfamiliar binary and an associated data artifact for investigation. Analyze the executable and its companion data to determine how they operate together and recover the verification token.
 
 I got `spectre_core.zip` with two files:
 
@@ -14,8 +16,6 @@ I got `spectre_core.zip` with two files:
 spectre_core/firmware.spc    4528 bytes
 spectre_core/spectre_runner  14584 bytes   (stripped 64-bit PIE ELF)
 ```
-
-<!-- TODO: paste the challenge description from the platform -->
 
 ---
 

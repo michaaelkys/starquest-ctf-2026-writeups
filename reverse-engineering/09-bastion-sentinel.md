@@ -2,11 +2,13 @@
 
 # 09. Bastion Sentinel (Reverse Engineering)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Reverse Engineering | **Difficulty:** <!-- TODO: difficulty --> | **Points:** <!-- TODO: points --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Reverse Engineering | **Difficulty:** Easy | **Points:** 100 | **Date solved:** 2026-12-19
 
 ---
 
 ### Challenge Description
+
+> Host intrusion detection on a perimeter jump host alerted on an uncataloged binary executing in a privileged context, and the recovered executable along with initial triage notes have been provided. Analyze the executable and triage notes to determine its runtime behavior and recover the containment token.
 
 I got `bastion_sentinel.zip` with two files: `bastion_agent` (stripped 64-bit PIE ELF) and `incident_triage.txt`. The triage note said:
 

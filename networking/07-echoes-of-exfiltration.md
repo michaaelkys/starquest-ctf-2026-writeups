@@ -1,8 +1,8 @@
 [← All write-ups](../README.md)
 
-# 08. Echoes of Exfiltration (Networking)
+# 07. Echoes of Exfiltration (Networking)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Networking | **Difficulty:** <!-- TODO: easy/medium/hard --> | **Points:** <!-- TODO --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Networking | **Difficulty:** Medium | **Points:** 200 | **Date solved:** 2026-12-19
 
 ---
 

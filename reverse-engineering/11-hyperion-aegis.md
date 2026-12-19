@@ -1,12 +1,14 @@
 [← All write-ups](../README.md)
 
-# 10. Hyperion Aegis (Reverse Engineering)
+# 11. Hyperion Aegis (Reverse Engineering)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Reverse Engineering | **Difficulty:** <!-- TODO: difficulty --> | **Points:** <!-- TODO: points --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Reverse Engineering | **Difficulty:** Hard | **Points:** 300 | **Date solved:** 2026-12-19
 
 ---
 
 ### Challenge Description
+
+> During active containment of an enterprise server intrusion, incident responders isolated a suspicious staging binary from disk and routed it to analysis. Examine the recovered executable to determine what staging actions it performs and recover the containment token.
 
 I got `hyperion_aegis.zip` with `hyperion_sentinel` (stripped 64-bit PIE ELF) and a `README.md`:
 

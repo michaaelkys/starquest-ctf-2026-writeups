@@ -1,12 +1,14 @@
 [← All write-ups](../README.md)
 
-# 12. Auditorium Ambient / Airgap Acoustic Exfil (Steganography)
+# 14. Silent Resonance (Steganography)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Steganography | **Difficulty:** <!-- TODO: easy/medium/hard --> | **Points:** <!-- TODO --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Steganography | **Difficulty:** Hard | **Points:** 300 | **Date solved:** 2026-12-19
 
 ---
 
 ### Challenge Description
+> Facility environmental sensors logged irregular acoustic telemetry during an off-hours maintenance window, and the recorded audio capture with its accompanying sensor log has been escalated for analysis. Inspect the audio capture and sensor log to determine what anomaly occurred during the window and recover the verification token.
+
 Files: `auditorium_ambient.wav` and `sensor_telemetry.log`. The log is an "acoustic spectrum monitor" report:
 
 ```text
@@ -16,8 +18,6 @@ Burst window : +2.000 s to +24.080 s
 "rapid frequency transitions between two discrete acoustic carriers"
 "synchronize on standard frame preamble markers"
 ```
-
-<!-- TODO: challenge title/description text from the platform -->
 
 ---
 
@@ -53,7 +53,7 @@ Two clean carriers at 19,000 Hz and 20,000 Hz.
 ---
 
 ### Solver Script
-`ultrasonic-airgap-exfil/solve.py`
+`silent-resonance/solve.py`
 
 ---
 

@@ -1,12 +1,14 @@
 [← All write-ups](../README.md)
 
-# 03. Echo-LWE Post-Quantum KEM (Cryptography)
+# 03. Echo KEM (Cryptography)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Cryptography | **Difficulty:** hard | **Points:** <!-- TODO: points --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Cryptography | **Difficulty:** Hard | **Points:** 300 | **Date solved:** 2026-12-19
 
 ---
 
 ### Challenge Description
+
+> Security monitoring on an edge sensor network flagged an anomalous key exchange between remote telemetry relays, and the relevant exchange parameters and cipher module have been provided for review. Analyze the provided implementation and session artifacts to evaluate the exchange security and recover the protected transmission.
 
 Two files were provided:
 

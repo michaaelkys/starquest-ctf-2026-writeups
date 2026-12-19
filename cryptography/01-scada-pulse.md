@@ -1,12 +1,14 @@
 [← All write-ups](../README.md)
 
-# 01. HydraPulse Telemetry Cipher (Cryptography)
+# 01. SCADA Pulse (Cryptography)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Cryptography | **Difficulty:** easy | **Points:** <!-- TODO: points --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Cryptography | **Difficulty:** Easy | **Points:** 100 | **Date solved:** 2026-12-19
 
 ---
 
 ### Challenge Description
+
+> Operational technology monitors at a municipal water treatment facility captured an abnormal control transmission from a field controller shortly before it dropped offline, and the intercepted telemetry records alongside the device specification have been provided for triage. Inspect the captured telemetry stream and device logic to determine the cause of the anomaly and recover the incident verification token.
 
 The challenge provided two files:
 

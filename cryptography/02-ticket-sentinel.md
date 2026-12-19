@@ -1,12 +1,14 @@
 [← All write-ups](../README.md)
 
-# 02. Administrative Dispatch Service (Cryptography)
+# 02. Ticket Sentinel (Cryptography)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Cryptography | **Difficulty:** medium/hard | **Points:** <!-- TODO: points --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Cryptography | **Difficulty:** Medium | **Points:** 200 | **Date solved:** 2026-12-19
 
 ---
 
 ### Challenge Description
+
+> Administrative gateway auditing flagged intermittent authorization anomalies during high-throughput service dispatch, and the intercepted dispatch sessions along with the broker service logic have been escalated for review. Analyze the service verification logic and captured session records to determine how authorization is enforced and obtain valid administrative access.
 
 Three files were provided:
 

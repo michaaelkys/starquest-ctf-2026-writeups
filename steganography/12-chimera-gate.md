@@ -1,15 +1,15 @@
 [← All write-ups](../README.md)
 
-# 13. Badge Verification / PNG-ZIP Trailer Polyglot (Steganography)
+# 12. Chimera Gate (Steganography)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Steganography | **Difficulty:** <!-- TODO: easy/medium/hard --> | **Points:** <!-- TODO --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Steganography | **Difficulty:** Easy | **Points:** 100 | **Date solved:** 2026-12-19
 
 ---
 
 ### Challenge Description
-One file, `badge_verification.png`: an employee badge image (AETHEL COGNITIVE SYSTEMS, "Dr. Elena Rostova", EMP-94021-ALPHA).
+> Egress content inspection flagged an outbound employee image upload due to abnormal transfer characteristics, and the transmitted image artifact has been submitted for inspection. Examine the provided image artifact to determine what was concealed in the transfer and recover the containment token.
 
-<!-- TODO: challenge title/description text from the platform -->
+One file, `badge_verification.png`: an employee badge image (AETHEL COGNITIVE SYSTEMS, "Dr. Elena Rostova", EMP-94021-ALPHA).
 
 ---
 

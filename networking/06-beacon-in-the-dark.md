@@ -1,13 +1,15 @@
 [← All write-ups](../README.md)
 
-# 07. Beacon in the Dark (Networking)
+# 06. Beacon in the Dark (Networking)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Networking | **Difficulty:** <!-- TODO: easy/medium/hard --> | **Points:** <!-- TODO --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Networking | **Difficulty:** Easy | **Points:** 100 | **Date solved:** 2026-12-19
 
 ---
 
 ### Challenge Description
-I was given one file, `sensor_stream.pcapng` (from `beacon-in-the-dark.zip`). <!-- TODO: paste the original challenge text and hints from the platform -->
+> Industrial network sensors generated a baseline anomaly alert when an operational controller initiated unexpected traffic toward a workstation, and the corresponding packet capture has been provided to responders. Analyze the captured network traffic to determine the nature of the communication and recover the containment token.
+
+Supplied file: `sensor_stream.pcapng` (from `beacon-in-the-dark.zip`).
 
 ---
 

@@ -1,12 +1,14 @@
 [← All write-ups](../README.md)
 
-# 14. Profile Avatar / PRNG-Shuffled LSB (Steganography)
+# 13. Covert Pixel Dispatcher (Steganography)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Steganography | **Difficulty:** <!-- TODO: easy/medium/hard --> | **Points:** <!-- TODO --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Steganography | **Difficulty:** Medium | **Points:** 200 | **Date solved:** 2026-12-19
 
 ---
 
 ### Challenge Description
+> Threat-hunting sensors on a domain server detected an unauthorized background job retrieving an employee profile image, and both the downloaded image and an intelligence summary have been provided. Analyze the image artifact alongside the intelligence report to determine the covert purpose of the retrieval and recover the verification token.
+
 Files: `profile_avatar.png` (300x300 RGB) and `incident_intel.txt`, an incident report from reverse engineering the C2 stager. It spelled out the extraction algorithm:
 
 ```text
@@ -15,8 +17,6 @@ Files: `profile_avatar.png` (300x300 RGB) and `incident_intel.txt`, an incident 
 3. channel = (x + y) % 3, take its LSB
 4. first 32 bits = big-endian length L, then L bytes of zlib-compressed data
 ```
-
-<!-- TODO: challenge title/description text from the platform -->
 
 ---
 
@@ -40,7 +40,7 @@ Solved on first approach. The length prefix decoding as a sane value (550) was t
 ---
 
 ### Solver Script
-`prng-lsb-avatar/solve.py`. It needs Pillow and the standard `random.shuffle`; a different shuffle implementation gives a different order.
+`covert-pixel-dispatcher/solve.py`. It needs Pillow and the standard `random.shuffle`; a different shuffle implementation gives a different order.
 
 ---
 

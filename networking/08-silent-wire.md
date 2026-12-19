@@ -1,13 +1,13 @@
 [← All write-ups](../README.md)
 
-# 04. Silent Wire (Forensics)
+# 08. Silent Wire (Networking)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Forensics | **Difficulty:** <!-- TODO: difficulty --> | **Points:** <!-- TODO: points --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Networking | **Difficulty:** Hard | **Points:** 300 | **Date solved:** 2026-12-19
 
 ---
 
 ### Challenge Description
-Data-loss monitoring alerted on unauthorized outbound data movement. A packet capture and host session context were handed to the SOC. Correlate them to determine how the transfer occurred and recover the containment token.
+> Data-loss monitoring triggered an alert for unauthorized outbound data movement alongside host session telemetry, and both the packet capture and session context have been turned over to the SOC. Correlate the packet capture and session context to determine how the transfer occurred and recover the containment token.
 
 Files: `traffic.pcapng`, `sslkeys.log` (NSS key log extracted from the victim's process memory).
 

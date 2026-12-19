@@ -1,12 +1,14 @@
 [← All write-ups](../README.md)
 
-# 06. Timestomped Stream (Forensics)
+# 05. Chronos Anomaly (Forensics)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Forensics | **Difficulty:** <!-- TODO: difficulty --> | **Points:** <!-- TODO: points --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Forensics | **Difficulty:** Medium | **Points:** 200 | **Date solved:** 2026-12-19
 
 ---
 
 ### Challenge Description
+> Network monitoring flagged periodic off-hours outbound connections originating from an engineering workstation, and an endpoint forensic triage package was acquired for investigation. Examine the triage package to reconstruct host activity across the incident window and locate the unauthorized staging artifact.
+
 Incident briefing IR-2026-1110-8841, host WIN-SEC-OPS-04 (jump host). EDR flagged odd execution and the network showed beaconing, but tier-1 found no rogue processes or persistence. Goal: rebuild the timeline and entry point, find the stealth persistence/staging mechanism, carve the hidden payload and get the flag. Flag format `AJCCBC{LeetCode-md5}`.
 
 Files: `$MFT`, `$LogFile`, `Security.evtx`, `System.evtx`, `Microsoft-Windows-PowerShell4Operational.evtx`.

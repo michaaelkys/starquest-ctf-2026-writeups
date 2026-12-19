@@ -2,17 +2,17 @@
 
 | # | Challenge | Category | Difficulty | Points | Date Solved |
 |---|---|---|---|---|---|
-| 01 | [HydraPulse Telemetry Cipher](cryptography/01-hydrapulse-lcg-keystream-recovery.md) | Cryptography | Easy | <!-- TODO --> | 2026-12-19 |
-| 02 | [Administrative Dispatch Service](cryptography/02-gcm-forbidden-attack-ghash-forgery.md) | Cryptography | Medium/Hard | <!-- TODO --> | 2026-12-19 |
-| 03 | [Echo-LWE Post-Quantum KEM](cryptography/03-echo-lwe-lattice-attack.md) | Cryptography | Hard | <!-- TODO --> | 2026-12-19 |
-| 04 | [Silent Wire](forensics/04-silent-wire.md) | Forensics | <!-- TODO --> | <!-- TODO --> | 2026-12-19 |
-| 05 | [USB Registry Trail](forensics/05-usb-trail.md) | Forensics | <!-- TODO --> | <!-- TODO --> | 2026-12-19 |
-| 06 | [Timestomped Stream](forensics/06-timestomped-ads.md) | Forensics | <!-- TODO --> | <!-- TODO --> | 2026-12-19 |
-| 07 | [Beacon in the Dark](networking/07-beacon-in-the-dark.md) | Networking | <!-- TODO --> | <!-- TODO --> | 2026-12-19 |
-| 08 | [Echoes of Exfiltration](networking/08-echoes-of-exfiltration.md) | Networking | <!-- TODO --> | <!-- TODO --> | 2026-12-19 |
-| 09 | [Bastion Sentinel](reverse-engineering/09-bastion-sentinel.md) | Reverse Engineering | <!-- TODO --> | <!-- TODO --> | 2026-12-19 |
-| 10 | [Hyperion Aegis](reverse-engineering/10-hyperion-aegis.md) | Reverse Engineering | <!-- TODO --> | <!-- TODO --> | 2026-12-19 |
-| 11 | [Spectre Core](reverse-engineering/11-spectre-core.md) | Reverse Engineering | <!-- TODO --> | <!-- TODO --> | 2026-12-19 |
-| 12 | [Auditorium Ambient / Airgap Acoustic Exfil](steganography/12-ultrasonic-airgap-exfil.md) | Steganography | <!-- TODO --> | <!-- TODO --> | 2026-12-19 |
-| 13 | [Badge Verification / PNG-ZIP Trailer Polyglot](steganography/13-png-zip-polyglot.md) | Steganography | <!-- TODO --> | <!-- TODO --> | 2026-12-19 |
-| 14 | [Profile Avatar / PRNG-Shuffled LSB](steganography/14-prng-lsb-avatar.md) | Steganography | <!-- TODO --> | <!-- TODO --> | 2026-12-19 |
+| 01 | [SCADA Pulse](cryptography/01-scada-pulse.md) | Cryptography | Easy | 100 | 2026-12-19 |
+| 02 | [Ticket Sentinel](cryptography/02-ticket-sentinel.md) | Cryptography | Medium | 200 | 2026-12-19 |
+| 03 | [Echo KEM](cryptography/03-echo-kem.md) | Cryptography | Hard | 300 | 2026-12-19 |
+| 04 | [Sticky Fingers](forensics/04-sticky-fingers.md) | Forensics | Easy | 100 | 2026-12-19 |
+| 05 | [Chronos Anomaly](forensics/05-chronos-anomaly.md) | Forensics | Medium | 200 | 2026-12-19 |
+| 06 | [Beacon in the Dark](networking/06-beacon-in-the-dark.md) | Networking | Easy | 100 | 2026-12-19 |
+| 07 | [Echoes of Exfiltration](networking/07-echoes-of-exfiltration.md) | Networking | Medium | 200 | 2026-12-19 |
+| 08 | [Silent Wire](networking/08-silent-wire.md) | Networking | Hard | 300 | 2026-12-19 |
+| 09 | [Bastion Sentinel](reverse-engineering/09-bastion-sentinel.md) | Reverse Engineering | Easy | 100 | 2026-12-19 |
+| 10 | [Spectre Core](reverse-engineering/10-spectre-core.md) | Reverse Engineering | Medium | 200 | 2026-12-19 |
+| 11 | [Hyperion Aegis](reverse-engineering/11-hyperion-aegis.md) | Reverse Engineering | Hard | 300 | 2026-12-19 |
+| 12 | [Chimera Gate](steganography/12-chimera-gate.md) | Steganography | Easy | 100 | 2026-12-19 |
+| 13 | [Covert Pixel Dispatcher](steganography/13-covert-pixel-dispatcher.md) | Steganography | Medium | 200 | 2026-12-19 |
+| 14 | [Silent Resonance](steganography/14-silent-resonance.md) | Steganography | Hard | 300 | 2026-12-19 |

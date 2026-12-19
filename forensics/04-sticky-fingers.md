@@ -1,15 +1,16 @@
 [← All write-ups](../README.md)
 
-# 05. USB Registry Trail (Forensics)
+# 04. Sticky Fingers (Forensics)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Forensics | **Difficulty:** <!-- TODO: difficulty --> | **Points:** <!-- TODO: points --> | **Date solved:** 2026-12-19
+**Event:** ASEAN StarQuest CTF 2026 | **Category:** Forensics | **Difficulty:** Easy | **Points:** 100 | **Date solved:** 2026-12-19
 
 > **Flag status: UNCONFIRMED.** The artifacts contained only the inner text. I added the `AJCCBC{}` wrapper myself by copying the format of the other challenges. If the platform rejects it, submit the bare string.
 
 ---
 
 ### Challenge Description
-<!-- TODO: challenge name and exact description text were not pasted -->
+> Corporate security operations initiated an insider threat investigation following the abrupt departure of an employee with access to proprietary repositories, and a forensic triage package from the user's primary workstation was secured for review. Examine the workstation triage archive to determine what actions occurred prior to the employee's departure and recover the exfiltrated artifact.
+
 Files given: `NTUSER.DAT`, `UsrClass.dat`, `SYSTEM`, `SOFTWARE` (registry hives) and `setupapi.dev.log`. The theme is removable-media activity on a Windows host.
 
 ---
