@@ -12,5 +12,4 @@ for ch in pat:
             if t!=0xff: nxt.setdefault(t,[]).extend(p+chr(c) for p in ps)
     cur=nxt
 print({k:len(v) for k,v in cur.items()})
-open('/tmp/sol/cands.txt','w').write('\n'.join(cur.get(7,[])))
-print(cur.get(7,[])[:10])
+print(cur.get(7,[]))

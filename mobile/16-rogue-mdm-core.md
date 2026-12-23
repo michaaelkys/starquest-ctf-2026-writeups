@@ -2,34 +2,30 @@
 
 # 16. Rogue MDM Core (Mobile Security)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Mobile Security | **Difficulty:** Medium | **Points:** 200 | **Date solved:** 2026-12-19
+Event: ASEAN StarQuest CTF 2026 | Category: Mobile Security | Difficulty: Medium | Points: 200 | Date solved: 2026-12-19
 
----
+## First Look
 
-### Challenge Description
+Unzipping `rogue_mdm_core.zip` gave me `RogueMDM.apk`, which contains `classes.dex`, `AndroidManifest.xml`, and an ARM64 native library at `lib/arm64-v8a/libmdmcore.so`.
 
-> A rogue "Enterprise MDM Agent" validates an enrollment passcode entirely in native code. Find the passcode it accepts and recover the enrollment token.
-
-I got `rogue_mdm_core.zip` with a single APK, `RogueMDM.apk`, containing `classes.dex`, `AndroidManifest.xml`, and `lib/arm64-v8a/libmdmcore.so`.
-
----
-
-### Reconnaissance
-
-`jadx` showed almost no Java — `MainActivity` just loads a native library and declares one native method:
+Decompiling the APK in `jadx` showed almost no Java code. `MainActivity` just loads `libmdmcore.so` and declares one native method:
 
 ```java
 static { System.loadLibrary("mdmcore"); }
 public native String verifyEnrollment(String str);
 ```
 
-So all the logic is in `libmdmcore.so` (ARM64). `strings` on it revealed the method is registered dynamically (`JNI_OnLoad` + a `RegisterNatives` block, no `Java_...` export), plus anti-analysis strings: a list of `su` paths, `/proc/self/status`, and `TracerPid:`. Those are **anti-root and anti-debug** checks — they only matter at runtime, so for a static solve I ignored them.
+So everything interesting lives inside `libmdmcore.so`. Running `strings` on it showed no `Java_...` exported symbol (meaning the method is registered dynamically in `JNI_OnLoad` with `RegisterNatives`), along with a bunch of `su` paths, `/proc/self/status`, and `TracerPid:`. I briefly checked if those strings fed into the key logic, then realized they were just runtime anti-root and anti-debug gates I could ignore completely by sticking to static analysis.
 
-I disassembled the `.text` with Capstone (`objdump` on this box doesn't do AArch64). The real `verifyEnrollment` body (at `0x8a0`) does three things after the root/debugger checks:
+## Reading the ARM64 Code
 
-1. **Length gate** — `strlen(input)` must be `0x10` (16 chars).
-2. **S-box substitution** — `buf[i] = SBOX[input[i]]`, where `SBOX` is a 256-byte permutation at `.rodata 0xd70`.
-3. **8-round XOR diffusion**, then a 16-byte compare against a hardcoded `TARGET` (`0xf40`):
+My first try with `objdump -d` failed with `"unsupported architecture"` because this machine's `objdump` didn't have an AArch64 backend, so I disassembled `.text` using Python Capstone (`CS_ARCH_ARM64`) instead.
+
+Past the root and debugger checks, the real `verifyEnrollment` function at `0x8a0` runs three steps:
+
+1. Checks that `strlen(input)` is `0x10` (16 characters).
+2. Maps every character through a 256-byte S-box sitting in `.rodata` at `0xd70`: `buf[i] = SBOX[input[i]]`.
+3. Runs 8 rounds of XOR mixing with round constants at `0xe70 + r*0x10`, then compares the 16 resulting bytes against `TARGET` at `0xf40`:
 
 ```asm
 ; per round r, per byte j:
@@ -41,24 +37,27 @@ eor v31.8b, v30.8b, v31.8b; ^ C[r]           ; C from rodata 0xe70 + r*0x10
 eor v28.16b, v28.16b, v29.16b ; compare result vs TARGET @ 0xf40
 ```
 
-Decoded, each round is:
+Written out cleanly, each round computes:
 
-```
+```text
 out[j]  = buf[j] ^ buf[j+1] ^ C[r][j]      for j = 0..14
 out[15] = buf[15] ^ out[0]  ^ C[r][15]
 buf = out                                  ; fed back into the next round
 ```
 
-with `C[r][j] = rodata[0xe70 + r*0x10 + j]`. After 8 rounds the 16 bytes must equal `TARGET`.
+where `C[r][j] = rodata[0xe70 + r*0x10 + j]`.
 
-The key realisation: **this whole transform is invertible.** Within a round, `out[15]` depends only on `out[0]` and `buf[15]`, and every earlier `out[j]` chains to `buf[j+1]`, so I can walk each round backwards from byte 15 down to 0. Running the 8 rounds in reverse on `TARGET` gives `SBOX[input]`, and the S-box is a permutation so it inverts too.
+## Working Backwards
 
----
+Every step in that loop is completely reversible. In each round, `out[15]` only depends on `out[0]` and `buf[15]`, so XORing `out[15] ^ out[0] ^ C[r][15]` immediately recovers `buf[15]`. Once you have `buf[15]`, you can walk backwards from `j = 14` down to `0` (`buf[j] = out[j] ^ buf[j+1] ^ C[r][j]`) to undo the whole round.
 
-### Solution
+After undoing all 8 rounds starting from `TARGET`, you're left with `SBOX[input]`. Because the S-box is a 256-byte permutation, inverting it gives back the exact passcode.
 
-1. **Dump the tables** from `.rodata` (identity-mapped, so file offset == virtual address): the S-box at `0xd70`, the round constants at `0xe70`, and the 16-byte `TARGET` at `0xf40`.
-2. **Invert the 8 rounds**, then inverse-S-box, to recover the input:
+`.rodata` is identity-mapped in this binary (file offset equals virtual address), so I dumped the S-box (`0xd70`), round constants (`0xe70`), and `TARGET` (`0xf40`) in [`rogue-mdm-core/solve.py`](rogue-mdm-core/solve.py) and ran the reverse transform.
+
+That recovered the 16-character passcode: `MDM-ALPHA-SEC-26`.
+
+Instead of returning a hardcoded flag string, the native library uses the valid passcode to derive the enrollment token in a 58-iteration loop (at `0xa9c`) that mixes `input[(i-1)&0xf]`, two running counters, the S-box, and another table at `0xd70 + 0x18f` before calling `NewStringUTF`. I replayed that same loop at the bottom of `solve.py`, and it printed the flag offline without needing an emulator:
 
 ```bash
 python3 solve.py libmdmcore.so
@@ -66,44 +65,10 @@ python3 solve.py libmdmcore.so
 # flag: AJCCBC{jn1_sbox_ch3ck5um-7e750c1d7798b48ed0d4499c9467acaf}
 ```
 
-The accepted passcode is **`MDM-ALPHA-SEC-26`** (16 chars, as required).
-
-3. **Recover the flag.** Rather than just print "accepted", the native code uses the valid passcode to *derive* the enrollment token: a 58-iteration keystream loop (at `0xa9c`) mixes `input[(i-1)&0xf]` with two running counters, the S-box, and a second table at `0xd70+0x18f`, and the result is wrapped in `NewStringUTF`. I replayed that loop in Python (same script) and it emits the flag directly — no device or emulator needed.
-
----
-
-### Pivots & Dead Ends
-
-- **Tried:** reading `objdump -d` output on the `.so` → **Result:** "unsupported architecture" → **Why it failed:** the system `objdump` had no AArch64 backend → **Pivot to:** disassembling with Python Capstone (`CS_ARCH_ARM64`).
-- **Tried:** treating the `su`/`TracerPid` strings as part of the key logic → **Result:** dead end → **Why it failed:** they're runtime anti-root/anti-debug gates that never touch the crypto → **Pivot to:** jumping straight to the length check + S-box + diffusion loop.
-
----
-
-### Solver Script
-
-`rogue-mdm-core/solve.py` — dumps the S-box, round constants and target from `.rodata`, inverts the 8-round diffusion to recover `MDM-ALPHA-SEC-26`, then replays the native keystream loop to print the flag.
-
----
-
-### Flag
+## Flag
 
 `AJCCBC{jn1_sbox_ch3ck5um-7e750c1d7798b48ed0d4499c9467acaf}`
 
----
+## Takeaway
 
-### Tools Used
-
-- `jadx` — confirmed the logic is entirely native
-- `strings` — spotted dynamic JNI registration and the anti-root/anti-debug checks
-- Python + Capstone — AArch64 disassembly of `verifyEnrollment`
-- `readelf -x .rodata` / Python — dumping the S-box, round constants and target
-- Python — inverting the diffusion and replaying the flag keystream
-
----
-
-### Key Takeaways
-
-- When a `verifyX(String)` method is `native` and the `.so` registers it via `JNI_OnLoad`, there's no `Java_...` symbol to grep — read `JNI_OnLoad`/`RegisterNatives` or just disassemble the exported function pointers.
-- A round of `out[j] = buf[j] ^ buf[j+1] ^ C` with a wrap-around on the last byte is linear and invertible; don't brute-force a 16-char key, walk the transform backwards from the target.
-- Anti-debug / anti-root strings (`ptrace`, `TracerPid`, `su` paths) are a tell that the author expects dynamic analysis — which is a hint to stay **static** and rebuild the math instead.
-- **SOC / Detection Angle:** On-device, a rogue MDM agent doing native passcode checks shows up as an app with `arm64` libs performing `/proc/self/status` reads and `access()` probes for `su` binaries. MDM/EMM posture tools and Play Integrity / app-vetting that flag self-`ptrace` and root-detection routines catch this class of agent.
+When a native library packs anti-root and anti-debug strings (`su`, `TracerPid`), staying static usually saves a ton of headache. And an XOR chain like `buf[j] ^ buf[j+1] ^ C` with a wrap-around on the final byte is trivial to unwind backwards from the target once you dump the `.rodata` tables.

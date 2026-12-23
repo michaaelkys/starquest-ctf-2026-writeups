@@ -2,28 +2,18 @@
 
 # 10. Spectre Core (Reverse Engineering)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Reverse Engineering | **Difficulty:** Medium | **Points:** 200 | **Date solved:** 2026-12-19
+Event: ASEAN StarQuest CTF 2026 | Category: Reverse Engineering | Difficulty: Medium | Points: 200 | Date solved: 2026-12-19
 
----
+## First Look
 
-### Challenge Description
-
-> Build-pipeline monitoring flagged anomalous activity on a compilation server, resulting in the recovery of an unfamiliar binary and an associated data artifact for investigation. Analyze the executable and its companion data to determine how they operate together and recover the verification token.
-
-I got `spectre_core.zip` with two files:
+Unzipping `spectre_core.zip` gave two files:
 
 ```text
 spectre_core/firmware.spc    4528 bytes
 spectre_core/spectre_runner  14584 bytes   (stripped 64-bit PIE ELF)
 ```
 
----
-
-### Reconnaissance
-
-```bash
-strings -n 5 spectre_runner
-```
+Running `strings -n 5 spectre_runner` gave away the architecture immediately:
 
 ```text
 [-] Fatal: Unknown opcode 0x%02X at IP=%u
@@ -33,20 +23,22 @@ strings -n 5 spectre_runner
 Usage: %s <firmware.spc>
 ```
 
-"Unknown opcode" + "IP" means `spectre_runner` is a **custom virtual machine** and `firmware.spc` is its bytecode. The firmware header:
+Seeing "Unknown opcode" and "IP" means `spectre_runner` is a small custom virtual machine and `firmware.spc` is the bytecode it runs.
+
+Peeking at the start of `firmware.spc` in hex:
 
 ```text
 000000 53 50 43 01 01 00 34 02 00 00 00 00 ...   "SPC\x01", count=0x0234 (564), start IP=0
 000010 f2 ff ff 00 5b 00 00 00 f2 ff ff 00 3f 00 ...  f2 ... '[' , f2 ... '?'
 ```
 
-Size check: `16 + 564*8 = 4528`, so the format is a 16-byte header followed by 564 fixed **8-byte instructions**.
+The math lines up cleanly: `16 + 564 * 8 = 4528` bytes, so it's a 16-byte header followed by 564 fixed 8-byte instructions.
 
----
+## Reversing the VM
 
-### Solution
+I opened `spectre_runner` in `objdump -d -M intel` and found the instruction loop at `0x1500`. Each 8-byte instruction splits into `op(1) a(1) b(1) c(1) imm32(4)`. The VM has 8 registers (`r0..r7`) and a single compare flag, and whenever `b > 7` it treats the second operand as `imm32` instead of a register.
 
-1. **Reverse the VM dispatcher** (function at `0x1500`). Instruction layout: `op(1) a(1) b(1) c(1) imm32(4)`, 8 registers `r0..r7`, one compare flag. If `b > 7`, the operand is `imm` instead of a register. Opcode table I recovered:
+Reading through the opcode switch gave me the full instruction table:
 
 | Op | Meaning | Op | Meaning |
 |---|---|---|---|
@@ -59,7 +51,9 @@ Size check: `16 + 564*8 = 4528`, so the format is a 16-byte header followed by 5
 | 0x6d | rol a, (c ? c : imm) | 0xe5 | getc → a |
 | 0x7e | add a, b/imm | 0xf2 | putc a (or imm char) |
 
-2. **Write a disassembler** (`disasm.py`) and read the program. In short:
+## Reading the Bytecode and Reversing the Cipher
+
+I wrote a quick disassembler ([`spectre-core/disasm.py`](spectre-core/disasm.py)) and dumped `firmware.spc`. Stripping out a few always-true junk blocks (`movi r4, 0x77 / cmp r4, 0x77 / jeq`) padded between rounds, the whole program came down to this:
 
 ```text
 PUTS '[?] Enter activation token: '
@@ -74,16 +68,16 @@ PUTS '[?] Enter activation token: '
  240+   flag decrypted from r6 ^ r7 with the same round function as a keystream
 ```
 
-The `movi r4, 0x77 / cmp r4, 0x77 / jeq` blocks between rounds are always-true junk to pad the code.
+That 8-round mix is a standard Feistel network (`(L, R) -> (R, F(R, K) ^ L)`). The best part about a Feistel structure is that you can always undo a round without needing to invert `F`: given `(L', R')`, the previous step is just `R = L'` and `L = R' ^ F(L', K)`.
 
-3. **Invert the Feistel network.** Each round is `(L, R) -> (R, F(R, K) ^ L)`, which is reversible without inverting `F`: given `(L', R')`, the previous state is `R = L'` and `L = R' ^ F(L', K)`. Running the 8 rounds backwards from the target constants:
+Running the 8 rounds backwards in Python from `0xbd387d27` and `0xd6b6d3c9` gave the activation token on the first try:
 
 ```bash
 python3 solve.py
 # b'SP3CTR3!'
 ```
 
-4. **Verify (sandboxed):**
+Feeding `SP3CTR3!` into the binary inside a Linux sandbox unlocked the flag:
 
 ```bash
 printf 'SP3CTR3!' | ./spectre_runner firmware.spc
@@ -92,21 +86,11 @@ printf 'SP3CTR3!' | ./spectre_runner firmware.spc
 # [+] Flag: AJCCBC{...}
 ```
 
----
-
-### Pivots & Dead Ends
-
-Solved on first approach.
-
----
-
-### Solver Script
-
-`spectre-core/solve.py`:
+## The Script ([`spectre-core/solve.py`](spectre-core/solve.py))
 
 ```python
 M=0xffffffff
-K=[0x1337c0de,0x5f3759df,0xdeadbeef,0xcafebabe,0x8badf00d,0xfeedface,0xd15ea5e,0xbaadf00d]
+K=[0x1337c0de,0x5f3759df,0xdeadbeef,0xcafebabe,0x8badf00d,0xfeedface,0x0d15ea5e,0xbaadf00d]
 rol=lambda x,n:((x<<n)|(x>>(32-n)))&M
 F=lambda r,k:((((r^k)*0x9e3779b9)&M)^rol(r,13))
 L,R=0xbd387d27,0xd6b6d3c9          # target values from the final cmp
@@ -115,27 +99,12 @@ for k in reversed(K):              # undo each Feistel round
 print(L.to_bytes(4,'little')+R.to_bytes(4,'little'))
 ```
 
-The disassembler is in `spectre-core/disasm.py`.
+The disassembler is saved in [`spectre-core/disasm.py`](spectre-core/disasm.py).
 
----
-
-### Flag
+## Flag
 
 `AJCCBC{sp3ctr3_vm_d1s4ss3mbl3r-239e49647dcbff55196a86bd59272d1b}`
 
----
+## Takeaway
 
-### Tools Used
-
-- `strings`, `od` — spotting the VM and the firmware header
-- `objdump -d -M intel` — reversing the opcode dispatcher
-- Python — custom disassembler and Feistel inverter
-- Isolated Linux sandbox — confirming the token
-
----
-
-### Key Takeaways
-
-- "Unknown opcode" errors plus a separate data file mean a custom VM. Map the dispatcher's `cmp dl, OP` branches to an opcode table, write a 20-line disassembler, and the "firmware" turns into readable code.
-- A Feistel structure (`L, R = R, F(R) ^ L`) is always invertible even when `F` is not. Run the rounds backwards from the expected output.
-- **SOC / Detection Angle:** VM-based obfuscation hides logic from static AV signatures, so detection has to rely on behaviour (process lineage, file and network activity) and on hashing the loader *and* its separate bytecode file, since swapping the `.spc` changes behaviour without changing the loader's hash.
+Whenever a binary prints "Unknown opcode" and takes a separate data file, map out the dispatcher switch table and write a quick disassembler first. Once the custom bytecode turns back into readable instructions, reversing the cipher inside is usually straightforward.

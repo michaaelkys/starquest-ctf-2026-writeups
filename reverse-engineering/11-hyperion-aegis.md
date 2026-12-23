@@ -2,15 +2,11 @@
 
 # 11. Hyperion Aegis (Reverse Engineering)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Reverse Engineering | **Difficulty:** Hard | **Points:** 300 | **Date solved:** 2026-12-19
+Event: ASEAN StarQuest CTF 2026 | Category: Reverse Engineering | Difficulty: Hard | Points: 300 | Date solved: 2026-12-19
 
----
+## Opening the Archive
 
-### Challenge Description
-
-> During active containment of an enterprise server intrusion, incident responders isolated a suspicious staging binary from disk and routed it to analysis. Examine the recovered executable to determine what staging actions it performs and recover the containment token.
-
-I got `hyperion_aegis.zip` with `hyperion_sentinel` (stripped 64-bit PIE ELF) and a `README.md`:
+`hyperion_aegis.zip` came with `hyperion_sentinel` (a stripped 64-bit PIE ELF) and a short `README.md`:
 
 ```text
 Endpoint logs indicate the binary functions as a specialized staging agent designed to
@@ -21,13 +17,7 @@ Reconstruct the validation logic, solve the underlying mathematical constraints,
 and recover the activation token to decrypt the secured payload.
 ```
 
----
-
-### Reconnaissance
-
-```bash
-strings -n 5 hyperion_sentinel
-```
+Running `strings -n 5 hyperion_sentinel` gave a pretty clear picture of what was going on:
 
 ```text
 [-] Usage: %s <32-character-activation-key>
@@ -37,13 +27,15 @@ strings -n 5 hyperion_sentinel
 [-] Sentinel Access Denied: JIT constraint equations not satisfied.
 ```
 
-Imports included `mmap`, `mprotect`, `ptrace`. "JIT", "mprotect RX" and "checksum" told me the check function is decrypted into memory at runtime, so it isn't visible in a normal disassembly.
+The imports included `mmap`, `mprotect`, and `ptrace`. Between "JIT", "mprotect RX", and the checksum error, the real key check was clearly encrypted in the binary and unpacked into executable memory at runtime.
 
-From `main`:
+## Finding the Decrypt Loop
 
-1. Key must be 32 chars.
-2. TracerPid + `ptrace` anti-debug.
-3. `mmap` a page, then decrypt 0x690 bytes from `0x34a0`:
+Disassembling `main` with `objdump` showed four steps:
+
+1. Check that the input key is 32 characters long.
+2. Run `TracerPid` and `ptrace` anti-debug checks (making live debugging more trouble than it's worth).
+3. `mmap` a page and decrypt `0x690` bytes from virtual address `0x34a0` using a rolling XOR:
 
 ```asm
 130c: mov eax,0x5a                  ; key byte seed
@@ -55,15 +47,13 @@ From `main`:
 1331: add eax,ecx                   ;   + i
 ```
 
-4. FNV-1a checksum of the decrypted buffer must equal `0xd57ff0d0` (tamper check), then `mprotect(RX)` and `call rbp` with the key. If it returns 1, the key is SHA-256'd and used to decrypt the payload (ChaCha20 rounds visible right after).
+4. Check that the FNV-1a checksum of the decrypted buffer equals `0xd57ff0d0`, flip the memory page to `RX` with `mprotect`, and `call rbp` with our key. If that returns `1`, it SHA-256 hashes the key and decrypts the final payload with ChaCha20.
 
----
+## Unpacking and Solving the JIT Code
 
-### Solution
+I copied that rolling XOR loop (`k = 37*k + 13 + i`, starting from `0x5a`) into Python with LIEF and disassembled the decrypted `0x690` bytes using Capstone ([`hyperion-aegis/decrypt_jit.py`](hyperion-aegis/decrypt_jit.py)).
 
-1. **Decrypt the JIT blob statically** with the same rolling XOR (`k = 37*k + 13 + i`, seed `0x5a`) and disassemble it with Capstone (`decrypt_jit.py`). I got 583 lines of clean x86: 8 blocks, each ending in `cmp r10d, CONST / jne fail`.
-
-2. **Read the constraints.** Each block loads pairs of 4-byte key chunks `x0..x7` and uses Mixed Boolean-Arithmetic (MBA) obfuscation:
+That gave 583 lines of clean x86 split into 8 blocks, each ending in `cmp r10d, CONST / jne fail`. Each block loads pairs of 4-byte chunks (`x0..x7`) from the 32-byte key and runs Mixed Boolean-Arithmetic (MBA) obfuscation on them, like:
 
 ```asm
 mov ecx, eax ; or ecx, edx      ; (a|b)
@@ -73,9 +63,11 @@ add ecx, esi                    ; (a|b)+(a&b) == a+b
 xor ecx, edx ; and esi,edx ; shl esi,1 ; add ecx,esi   ; (a^b)+2(a&b) == a+b
 ```
 
-So under the noise each block is a linear equation mod 2^32 over the 8 dwords: 8 equations, 8 unknowns.
+Underneath the bitwise gymnastics, `(a|b) + (a&b)` and `(a^b) + 2*(a&b)` are both just `a + b`, meaning the 8 blocks are really 8 equations over our 8 32-bit chunks.
 
-3. **Solve with z3.** Rather than simplify by hand, I wrote a tiny symbolic emulator for the handful of instructions used (`mov/or/and/xor/add/shl/imul/cmp`). It turns each `cmp` into a z3 constraint, and I added "every byte is printable":
+Instead of simplifying 583 lines of assembly by hand, I wrote a tiny symbolic emulator ([`hyperion-aegis/solve.py`](hyperion-aegis/solve.py)) for the handful of instructions used (`mov`, `or`, `and`, `xor`, `add`, `shl`, `imul`, `cmp`). Every `cmp` becomes a z3 constraint, plus a printable-ASCII constraint on every byte.
+
+Running z3 solved it right away:
 
 ```bash
 python3 solve.py
@@ -84,9 +76,7 @@ python3 solve.py
 # unique? unsat
 ```
 
-The second check (excluding that solution) is `unsat`, so the key is unique.
-
-4. **Verify (sandboxed):**
+Checking for any second solution returned `unsat`, so the key is unique. Passing it to the binary inside a Linux sandbox decrypted the flag:
 
 ```bash
 ./hyperion_sentinel HYP3R10N_AEGIS_J1T_MBA_SOLVER_99
@@ -95,17 +85,9 @@ The second check (excluding that solution) is `unsat`, so the key is unique.
 # [+] Master Payload Decrypted: AJCCBC{...}
 ```
 
----
+## The Scripts
 
-### Pivots & Dead Ends
-
-Solved on first approach. (Debugging the JIT live was never an option because of the ptrace/TracerPid checks, so static decryption was the plan from the start.)
-
----
-
-### Solver Script
-
-`hyperion-aegis/decrypt_jit.py` (decrypt + disassemble):
+[`hyperion-aegis/decrypt_jit.py`](hyperion-aegis/decrypt_jit.py) (decrypt and disassemble the JIT buffer):
 
 ```python
 import lief,sys,capstone
@@ -118,7 +100,7 @@ md=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_64)
 for ins in md.disasm(bytes(out),0): print(f"{ins.address:4x} {ins.mnemonic} {ins.op_str}")
 ```
 
-`hyperion-aegis/solve.py` (symbolic emulation → z3):
+[`hyperion-aegis/solve.py`](hyperion-aegis/solve.py) (symbolic emulation into z3):
 
 ```python
 import re,z3
@@ -149,25 +131,10 @@ print(s.check()); mdl=s.model()
 print(b''.join(mdl[x].as_long().to_bytes(4,'little') for x in X))
 ```
 
----
-
-### Flag
+## Flag
 
 `AJCCBC{hyp3r10n_j1t_c0nstr41nts-cb7ea159e72dfa9a535bd140f02bffe6}`
 
----
+## Takeaway
 
-### Tools Used
-
-- `strings`, `objdump` — triage and main-function disassembly
-- Python + LIEF + Capstone — decrypting and disassembling the JIT code
-- z3 — solving the 8 MBA equations
-- Isolated Linux sandbox — confirming the key
-
----
-
-### Key Takeaways
-
-- `mmap` + `mprotect(PROT_READ|PROT_EXEC)` + `call reg` means runtime-decrypted code. Find the decrypt loop, copy it into Python, and disassemble the output.
-- MBA patterns like `(a|b)+(a&b)` and `(a^b)+2*(a&b)` are just `a+b`. Instead of simplifying by hand, emulate the instructions symbolically and let z3 do the algebra.
-- **SOC / Detection Angle:** Anonymous RW→RX `mprotect` transitions and execution from non-file-backed memory are classic in-memory loader signs. EDR telemetry on `mprotect` with `PROT_EXEC` on anonymous mappings, or YARA scans of process memory, would flag this agent.
+Seeing `mmap` + `mprotect(RX)` + `call reg` means the real checker is unpacked at runtime; copying the decrypt loop into Python beats fighting anti-debug checks in a debugger. And when the unpacked code is full of MBA bit-tricks, feeding the assembly straight into a tiny z3 emulator saves you from doing algebra by hand.

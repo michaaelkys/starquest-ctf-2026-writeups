@@ -2,77 +2,60 @@
 
 # 02. Ticket Sentinel (Cryptography)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Cryptography | **Difficulty:** Medium | **Points:** 200 | **Date solved:** 2026-12-19
+Event: ASEAN StarQuest CTF 2026 | Category: Cryptography | Difficulty: Medium | Points: 200 | Date solved: 2026-12-19
 
----
+## What We're Looking At
 
-### Challenge Description
+The challenge hands over three files from a "dispatch" service that verifies AES-128-GCM tickets:
 
-> Administrative gateway auditing flagged intermittent authorization anomalies during high-throughput service dispatch, and the intercepted dispatch sessions along with the broker service logic have been escalated for review. Analyze the service verification logic and captured session records to determine how authorization is enforced and obtain valid administrative access.
+- `dispatch_service.py`, which checks an encrypted ticket (ciphertext plus a 16-byte authentication tag). Since this is an offline challenge and we don't have the real AES key, it checks `SHA256(ciphertext || tag)` against a hardcoded `VERIFICATION_DIGEST`. If that matches, it treats the ticket as `{"action":"vault_export","scope":"master_credentials","admin":1}`, hashes `tag || b":vault_release_token"` with SHA-256 to make a keystream, and XORs it with `ENCRYPTED_VAULT_HEX` to spit out the flag.
+- `gf2p128.py`, a small library implementing addition, multiplication, inverse, and powers in GF(2^128) using the exact NIST SP 800-38D polynomial (`x^128 + x^7 + x^2 + x + 1`).
+- `intercepted_tickets.json`, holding two real intercepted tickets (`ticket1` and `ticket2`, each with plaintext, ciphertext, and tag) plus the `target_command` JSON I need to forge a valid ticket for.
 
-Three files were provided:
+## Spotting the Bug
 
-- `dispatch_service.py` — a "dispatch" service that verifies an **AES-128-GCM** authenticated ticket (ciphertext + 16-byte tag). It doesn't check the tag against a real AES key directly; instead it checks `SHA256(ciphertext || tag)` against a fixed `VERIFICATION_DIGEST` (a "commitment" simulating the real GCM verification without needing the actual key in this offline challenge). If it matches, it treats the ticket as the authenticated command `{"action":"vault_export","scope":"master_credentials","admin":1}`, derives a keystream from `SHA256(tag || b":vault_release_token")`, and XORs it against an `ENCRYPTED_VAULT_HEX` blob to reveal the flag.
-- `gf2p128.py` — a from-scratch GF(2¹²⁸) implementation (add/mult/inverse/pow), matching NIST SP 800-38D's GHASH field (`x^128 + x^7 + x^2 + x + 1`), clearly provided as a hint/toolkit for working with GHASH math directly.
-- `intercepted_tickets.json` — two **intercepted, legitimately-encrypted** tickets (plaintext + ciphertext + tag), both using the **same nonce**, plus the exact JSON string of the privileged `target_command` we need a forged ticket for.
+Seeing `gf2p128.py` sitting right there in the folder gave away what kind of challenge this was. GF(2^128) is the exact math field AES-GCM uses to compute its authentication tags (called GHASH).
 
----
+I opened `intercepted_tickets.json` and immediately saw the bug: `ticket1` and `ticket2` both share one single top-level `"nonce"` field. Reusing a nonce in AES-GCM breaks both encryption and authentication at the same time (this is the well-known "forbidden attack").
 
-### Reconnaissance
+On the encryption side, AES-GCM just XORs the message with a keystream derived from the key and nonce. Same nonce means same keystream. Since `ticket1` includes both plaintext and ciphertext, XORing them hands me the keystream straight away, letting me encrypt `target_command` without knowing the AES key.
 
-- `gf2p128.py` being handed to us, unprompted, alongside a GCM-verifying service is the big tell: **this is a GCM nonce-reuse ("forbidden attack") challenge.** GHASH is a polynomial evaluation in `H` (the authentication subkey) over GF(2¹²⁸); if two messages are ever authenticated under the **same nonce**, the attacker can algebraically cancel the unknown `E(K, nonce)` term from both tags and recover `H` without ever learning the AES key.
-- Confirmed both `ticket1` and `ticket2` in `intercepted_tickets.json` share the single top-level `"nonce"` field — the fatal implementation bug.
-- Once `H` is known, GCM's tag computation is fully computable from `H` + `E(K, nonce)` + the data, and GCM encryption is just `plaintext XOR keystream`. So an attacker can **forge a completely new ciphertext/tag pair for an arbitrary message**, re-using the same keystream from a known ciphertext, without the AES key at all — exactly what's needed to authenticate the privileged `vault_export` command.
+On the tag side, GHASH treats the ciphertext's 16-byte blocks `C_1..C_n` and its bit-length block `L` as coefficients of a polynomial evaluated at a secret subkey `H`, then XORs that with a one-time mask `E(K, nonce)`:
 
----
+```text
+GHASH(H, C) = C_1*H^(n+1) + C_2*H^n + ... + C_n*H^2 + L*H
+Tag = E(K, nonce) XOR GHASH(H, C)
+```
 
-### Exploitation
+Because both tickets used the same nonce, they used the exact same `E(K, nonce)`. XORing `Tag1` and `Tag2` cancels the unknown mask right out:
 
-1. **Set up GHASH as a polynomial.** For a ciphertext with `n` 16-byte blocks `C_1..C_n` (zero-padded) and bit-length block `L`, GCM's GHASH is:
-   ```
-   GHASH(H, C) = (C_1*H^(n+1) + C_2*H^n + ... + C_n*H^2 + L*H)
-   ```
-   and `Tag = E(K, nonce) XOR GHASH(H, C)` (no AAD here).
+```text
+Tag1 XOR Tag2 = GHASH(H, C1) XOR GHASH(H, C2)
+```
 
-2. **Cancel the unknown `E(K,nonce)`.** Since `ticket1` and `ticket2` share a nonce:
-   ```
-   Tag1 XOR Tag2 = GHASH(H, C1) XOR GHASH(H, C2)
-   ```
-   Both ciphertexts are the same length (65 bytes → same block count, same length field), so this collapses to a single-variable polynomial in `H`:
-   ```
-   0 = (Tag1 XOR Tag2) + Σ (C1_i XOR C2_i) * H^(n+1-i)
-   ```
-   with all coefficients computable from known data. `H` is a **root** of this degree-6 polynomial over GF(2¹²⁸).
+Both ciphertexts are 65 bytes long, so they have the same block count and length block `L` (which also cancels out). That left a single degree-6 polynomial over GF(2^128) where the secret `H` is a root:
 
-3. **Factor the polynomial over GF(2¹²⁸)** to find its roots:
-   - Distinct-degree splitting: `gcd(poly, x^(2^128) - x)` isolates the product of all linear (degree-1) factors — i.e. all actual field elements that are roots.
-   - Equal-degree splitting (Cantor–Zassenhaus-style, specialized for degree 1 over a field of characteristic 2) then separates that gcd into individual roots using random trace-based polynomials and further gcds.
-   - This produced exactly **one candidate**: `H = 0x5599a99531b8bc5a00d2fdfe9bdb523c`.
+```text
+0 = (Tag1 XOR Tag2) + sum((C1_i XOR C2_i) * H^(n+1-i))
+```
 
-4. **Recover `E(K, nonce)`** (the one-time GHASH pad) from `ticket1`:
-   ```
-   E(K, nonce) = Tag1 XOR GHASH(H, C1)
-   ```
+## Forging the Ticket
 
-5. **Forge the ticket.** Since GCM encryption is `C = P XOR keystream`, and `ticket1`'s keystream is `C1 XOR P1` (both known), I XORed that same keystream against the `target_command` JSON (same length, 64 bytes, conveniently ≤ 65-byte keystream available) to get a forged ciphertext `Cf`, then computed its matching tag:
-   ```
-   TagF = GHASH(H, Cf) XOR E(K, nonce)
-   ```
+I built polynomial arithmetic (`pmod`, `pmul`, `pgcd`) and Cantor-Zassenhaus root finding on top of the provided `gf2p128.py` functions to factor that degree-6 polynomial.
 
-6. **Verify.** `SHA256(Cf || TagF)` matched `VERIFICATION_DIGEST` exactly — the forged ticket is valid by the service's own check.
+My first pass failed because I put the ciphertext bit-length term in the wrong degree slot. After double-checking the GHASH layout in NIST SP 800-38D and fixing the degree bookkeeping, the root finder spat out one single candidate:
 
-7. **Unlock the vault.** Fed `TagF` into the service's `vault_stream = SHA256(tag || b":vault_release_token")` keystream derivation and XORed it against `ENCRYPTED_VAULT_HEX` to reveal the flag.
+```text
+H = 0x5599a99531b8bc5a00d2fdfe9bdb523c
+```
 
----
+With `H` recovered, getting the one-time mask from `ticket1` was one line: `E(K, nonce) = Tag1 XOR GHASH(H, C1)`.
 
-### Pivots & Dead Ends
+I ran into one more quick snag when building the forged ciphertext. The intercepted tickets are 65 bytes long, while `target_command` is 64 bytes. Trimming the keystream down to 64 bytes fixed it, since GCM keystream bytes work independently position by position.
 
-- First polynomial-factoring attempt needed the GF(2¹²⁸) polynomial arithmetic (`pmod`, `pmul`, `pgcd`, Frobenius-based equal-degree splitting) built carefully on top of the given `gf2p128.py` field ops — got the degree bookkeeping/padding right (ciphertext length in bits belongs in the lowest-degree term) on the second pass after double-checking against the GHASH definition in NIST SP 800-38D.
-- Initially mismatched the forged-message length against the keystream length (target command is 64 bytes vs. 65-byte ciphertexts) — fixed by truncating the keystream to match, which is valid since GCM keystream bytes are independent per-position.
+From there, I computed the matching tag `TagF = GHASH(H, Cf) XOR E(K, nonce)` and checked `SHA256(Cf || TagF)` against `VERIFICATION_DIGEST`. Exact match. Running `TagF` through the service's `SHA256(tag || b":vault_release_token")` keystream loop decrypted `ENCRYPTED_VAULT_HEX` and printed the flag.
 
----
-
-### Solver Script
+## The Script
 
 ```python
 import json, hashlib, random
@@ -123,23 +106,10 @@ keystream = (vault_stream * ((len(vault_bytes) // len(vault_stream)) + 1))[:len(
 print(bytes(a ^ b for a, b in zip(vault_bytes, keystream)).decode())
 ```
 
----
-
-### Flag
+## Flag
 
 `AJCCBC{gcm_f0rb1dd3n_gh4sh_k3y-c0df528bedafd8af5cb5a6e7cb78231b}`
 
----
+## Note for Next Time
 
-### Tools Used
-
-- Python 3 — custom GF(2¹²⁸) polynomial arithmetic (built on the provided `gf2p128.py` field primitives) for GHASH-key recovery and polynomial root-finding.
-- `hashlib` — SHA-256 for the commitment check and vault keystream derivation.
-
----
-
-### Key Takeaways
-
-- **GCM nonce reuse is catastrophic, not just "weaker crypto."** Reusing a nonce under the same key leaks the GHASH subkey `H` entirely via basic polynomial algebra — this is the well-known "forbidden attack" (Joux, 2006). Once `H` leaks, an attacker can forge *authenticated* ciphertexts for *any* message without ever learning the encryption key.
-- **A hint file matching a well-known crypto primitive's exact math (GF(2¹²⁸)/GHASH here) is itself the challenge's biggest clue** — recognize the field/polynomial shape before assuming you need the AES key at all.
-- **SOC / Detection Angle:** Nonce reuse under AES-GCM leaves no obvious network/host artifact by itself (it's a silent cryptographic failure, not a crash or error), which makes it dangerous — detection has to happen at the design/code-review level (static analysis flagging reused/derived/counter-less nonces, or TLS/record-layer monitoring that alerts on repeated IV values per key) rather than at runtime from logs alone.
+Whenever an AES-GCM challenge hands you two messages encrypted with the same nonce (or drops a `gf2p128.py` helper file in the zip), you don't need the AES key. Canceling out the shared mask turns tag forgery into a polynomial root-finding problem for `H`.

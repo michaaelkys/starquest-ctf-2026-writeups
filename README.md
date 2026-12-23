@@ -19,3 +19,12 @@
 | 15 | [Shadow Courier](mobile/15-shadow-courier.md) | Mobile Security | Easy | 100 | 2026-12-19 |
 | 16 | [Rogue MDM Core](mobile/16-rogue-mdm-core.md) | Mobile Security | Medium | 200 | 2026-12-19 |
 | 17 | [Stealth DRM Guard](mobile/17-stealth-drm-guard.md) | Mobile Security | Hard | 300 | 2026-12-19 |
+| 18 | [Iron Monolith - Rock Band File Server](web/18-iron-monolith.md) | Web Exploitation | Medium | 200 | 2026-12-19 |
+
+## Overall Thoughts
+
+Cryptography was easily my favorite category in this CTF. The progression from SCADA Pulse to Ticket Sentinel and then Echo KEM was super fun, and each one felt really satisfying to crack.
+
+Web Exploitation was a totally different story. That category was pure hell, and even with AI helping, I barely got through what I managed to solve. Even the one web challenge I did finish (Iron Monolith) was a rough grind, and the rest of the web challenges kicked my butt.
+
+The rest of the categories (Forensics, Networking, Reverse Engineering, Steganography, and Mobile) were a good mix too. A lot of them loved hiding red herrings and little traps along the way, so taking a breath and actually reading everything carefully ended up being the biggest lifesaver.

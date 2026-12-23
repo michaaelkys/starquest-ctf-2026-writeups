@@ -2,55 +2,61 @@
 
 # 07. Echoes of Exfiltration (Networking)
 
-**Event:** ASEAN StarQuest CTF 2026 | **Category:** Networking | **Difficulty:** Medium | **Points:** 200 | **Date solved:** 2026-12-19
+Event: ASEAN StarQuest CTF 2026 | Category: Networking | Difficulty: Medium | Points: 200 | Date solved: 2026-12-19
 
----
+## First Look (and a Quick Wrong Turn)
 
-### Challenge Description
-> Perimeter monitoring on an isolated engineering segment flagged irregular diagnostic traffic leaving the environment, and a packet capture from the egress point has been supplied for investigation. Review the captured traffic to determine what activity occurred across the boundary and recover the containment token.
+Given the title "Echoes of Exfiltration" and a prompt mentioning "diagnostic traffic", I opened `capture.pcap` (from `echoes-of-exfiltration.zip`) expecting ICMP pings. There were zero ICMP packets and zero TCP packets. Every single one of the 11,088 packets was DNS (`UDP/53`, split evenly into 5,544 queries and 5,544 responses) between 50 internal hosts (`192.168.10.10` through `192.168.10.59`) and the local resolver `192.168.10.2`.
 
-Supplied file: `capture.pcap` (from `echoes-of-exfiltration.zip`).
-
----
-
-### Reconnaissance
-The capture contains 11,088 packets — exclusively DNS (`UDP/53`) traffic (5,544 queries and 5,544 responses) between 50 internal hosts (`192.168.10.10`–`192.168.10.59`) and the internal resolver `192.168.10.2`.
-
-Grouping queries by base domain immediately isolates a set of anomalous external domains queried solely by `192.168.10.45` (MAC `00:50:56:b8:41:a2`), all resolving to `198.51.100.53` (`TTL=300`):
+Grouping queries by base domain immediately made four external domains jump out, all queried only by `192.168.10.45` (MAC `00:50:56:b8:41:a2`) and all resolving to `198.51.100.53` (`TTL=300`):
 
 - `telemetry.ns-edge-sync.com` (39 queries)
 - `telemetry.ns-edge-synk.com` (3 queries)
 - `telemetry.ns-edge-sync.org` (1 query)
 - `telemetry.ns-edge-sync.net` (1 query)
 
-Inspecting the subdomain labels reveals a structured DNS exfiltration protocol:
+I spent a couple minutes chasing a distraction on `192.168.10.45` because it also had roughly twice as many normal DNS lookups as other hosts (217 vs around 110) and 15 `*.corp.internal.local` NXDOMAINs. Turned out two MAC addresses were using that IP (`00:50:56:b8:41:a2` for the exfil machine and `00:50:56:b8:2d:a1` for ordinary background traffic), so those extra lookups were just noise.
+
+## Unpacking the DNS Channel
+
+Looking closely at the subdomains going to `telemetry.ns-edge-sync.com`, every query followed one of two formats:
 
 ```text
 <session_id>.syn.<seed_hex>.<crc8>.telemetry.ns-edge-sync.com
 <session_id>.<seq_hex>.<base32_payload>.<crc8>.telemetry.ns-edge-sync.com
 ```
 
-Specifically:
-1. A handshake packet arrives first (packet `#1004`, `t=1762770240.000000`):
-   `a7f2.syn.c4f9a12b.05.telemetry.ns-edge-sync.com`
-2. 33 subsequent `a7f2` data queries carry 4-hex-digit sequence numbers `0000`–`001a` (27 unique chunks, sent out of order), lowercase unpadded RFC 4648 Base32 payloads (32 chars = 20 bytes for chunks `0000`–`0019`, 20 chars = 12 bytes for the final chunk `001a`, totaling 532 bytes), and a 2-hex-digit trailing tag.
-3. 10 decoy queries use random `bXXX` session IDs (`b704`, `b754`, `b338`, `b674`, `b350`, `b195`, `b792`, `b242`, `b125`, `b132`) spanning `.com`, `.org`, `.net`, and typosquatted `ns-edge-synk.com`.
+Packet `#1004` (`t=1762770240.000000`) starts session `a7f2` with a handshake:
 
----
+```text
+a7f2.syn.c4f9a12b.05.telemetry.ns-edge-sync.com
+```
 
-### Investigation
-1. **Identifying the checksum algorithm:** Six `a7f2` chunks (`0002`, `0007`, `000c`, `0011`, `0015`, `0018`) appeared twice with identical Base32 payloads but different 1-byte tags. Comparing each pair showed `tag1 ^ tag2 == 0xa5` in all six cases, indicating simulated corrupted-checksum retransmissions. Sweeping CRC-8 parameters over the ASCII Base32 label matched **CRC-8/MAXIM** (polynomial `0x31`, reflected `0x8c`, init `0x00`, xorout `0x00`):
-   - Data chunks: `crc8_maxim(payload.encode()) == tag`
-   - Handshake (`syn`): `crc8_maxim(f"syn.{seed}".encode()) == 0x05`
-2. **Filtering & reassembly:** Filtering to session `a7f2` on `telemetry.ns-edge-sync.com`, validating CRC-8/MAXIM to discard the six `^ 0xa5` corrupted duplicates, sorting sequence numbers `0000` through `001a`, and Base32-decoding yields 532 high-entropy bytes (7.62 bits/byte).
-3. **Decrypting the exfiltrated stream:** Using the 4-byte hex seed `c4f9a12b` from the `syn` packet, each chunk `i` (`0..26`) is XOR-encrypted with a per-chunk SHA-256 keystream:
+After that come 33 data queries for session `a7f2`, carrying 4-hex-digit sequence numbers `0000` through `001a` (27 unique chunks sent out of order), lowercase unpadded RFC 4648 Base32 payloads (32 chars = 20 bytes for `0000` through `0019`, 20 chars = 12 bytes for the final chunk `001a`, adding up to 532 bytes), and a 2-hex-digit trailing checksum.
+
+The other 10 queries had random `bXXX` session IDs (`b704`, `b754`, `b338`, `b674`, `b350`, `b195`, `b792`, `b242`, `b125`, `b132`) scattered across `.com`, `.org`, `.net`, and typosquatted `ns-edge-synk.com` as decoys.
+
+Six `a7f2` chunks (`0002`, `0007`, `000c`, `0011`, `0015`, `0018`) appeared twice with the exact same Base32 string but two different checksum bytes. Checking the pairs, `tag1 ^ tag2` was `0xa5` every single time, meaning one copy was a simulated corrupted retransmission. Testing standard CRC-8 algorithms against the ASCII Base32 strings matched CRC-8/MAXIM (poly `0x31`, reflected `0x8c`, init `0x00`, xorout `0x00`):
+
+- Data chunks: `crc8_maxim(payload.encode()) == tag`
+- Handshake: `crc8_maxim(f"syn.{seed}".encode()) == 0x05`
+
+Validating CRC-8/MAXIM filtered out all six corrupted duplicates, and Base32-decoding the 27 sorted chunks produced 532 bytes of high-entropy data (7.62 bits/byte).
+
+## Cracking the Payload Encryption
+
+Now I had 532 encrypted bytes and the 4-byte hex seed `c4f9a12b` from the `syn` packet.
+
+My first batch of guesses went nowhere. I tried decrypting the full 532-byte blob at once using `c4f9a12b` with repeating 4-byte XOR, RC4, LCG/xorshift PRNGs, AES-CTR/CBC, and SHA-256 counter mode, and none of them gave a valid file header.
+
+Since the data was split into numbered chunks, I tried deriving a separate keystream per chunk by hashing the seed and sequence number together:
 
 ```python
 keystream = hashlib.sha256(f"{seed}:{seq_i}".encode()).digest()
 plaintext_chunk = bytes(b ^ keystream[j] for j, b in enumerate(chunk))
 ```
 
-4. **Extracting the archive:** Joining all 27 decrypted chunks produces a valid 532-byte `.tar.gz` archive containing `confidential_report.txt` (526 bytes), which holds the recovery token:
+Right away, the output started with `1f 8b 08`, the gzip magic bytes. Joining all 27 decrypted chunks gave a clean 532-byte `.tar.gz` archive containing `confidential_report.txt` (526 bytes):
 
 ```text
 # CONFIDENTIAL ARCHIVE: APEX DYNAMICS FIRMWARE v4.12
@@ -69,16 +75,8 @@ Bootloader secure boot bypass key confirmed working across hardware rev 2.1.
 Do not distribute via insecure channels.
 ```
 
----
+## The Script ([`echoes-of-exfiltration/solve.py`](echoes-of-exfiltration/solve.py))
 
-### Pivots & Dead Ends
-- **Tried:** checking for ICMP traffic first because of the title "Echoes of Exfiltration" and "diagnostic traffic" → **Result:** zero ICMP or TCP packets; all 11,088 packets are UDP/53 → **Pivot to:** DNS domain frequency and per-host anomaly analysis.
-- **Tried:** investigating `192.168.10.45`'s elevated volume of normal queries (217 non-exfil queries vs ~110 for other hosts) and 15 `*.corp.internal.local` NXDOMAINs → **Result:** `192.168.10.45` simply had two MAC addresses in the capture (`00:50:56:b8:41:a2` for the exfil host and `00:50:56:b8:2d:a1` for background traffic), and the 8-character random subdomains were standard NXDOMAIN noise → **Pivot to:** focusing exclusively on the `a7f2` DNS channel.
-- **Tried:** stream-wide decryption of the 532-byte blob using `c4f9a12b` with repeating 4-byte XOR, RC4, LCG/xorshift PRNGs, AES-CTR/CBC, and SHA-256 counter mode → **Result:** no valid headers or low-entropy output → **Pivot to:** per-chunk key derivation combining the seed and sequence index (`SHA-256(f"{seed}:{seq}")`), which immediately recovered the gzip magic bytes (`1f 8b 08`) and `.tar.gz` header.
-
----
-
-### Solver Script (`echoes-of-exfiltration/solve.py`)
 ```python
 import base64
 import hashlib
@@ -170,19 +168,10 @@ if __name__ == "__main__":
     main()
 ```
 
----
+## Flag
 
-### Flag
 `AJCCBC{dns_subd0m41n_c0v3rt_3xf1l-f346038e59d23622173734bc6312b5f9}`
 
----
+## Takeaway
 
-### Tools Used
-- Python 3 (standard library `struct`, `base64`, `hashlib`, `tarfile`): PCAP/DNS parsing, CRC-8/MAXIM validation, per-chunk SHA-256 stream decryption, and `.tar.gz` extraction
-
----
-
-### Key Takeaways
-- DNS tunneling often pairs out-of-order sequencing, integrity checks, and lookalike/decoy sessions to evade naive extraction; identifying the session handshake (`syn`) and validating per-chunk checksums cleanly separates signal from noise.
-- High-entropy chunks after Base32 decoding do not rule out simple stream ciphers when the underlying payload is compressed (`.tar.gz`), and when global keystreams fail on chunked protocols, always test per-chunk key derivation (`H(seed:seq)`).
-- **SOC / Detection Angle:** Even on an isolated engineering segment, allowing unrestricted recursive DNS resolution creates an egress covert channel. Detect this pattern by alerting on single-host queries to newly observed domains with high-entropy subdomains, fixed label structures, and unusual query-length distributions, and mitigate it on segmented OT/engineering networks via strict DNS allow-listing or split-horizon internal-only resolution.
+When a chunked exfiltration protocol hands you a seed and sequence numbers, and whole-stream decryption doesn't work, try deriving a per-chunk key like `SHA-256(f"{seed}:{seq}")`. Also, CRC checks on duplicate chunks make it easy to drop corrupted decoys before reassembling.

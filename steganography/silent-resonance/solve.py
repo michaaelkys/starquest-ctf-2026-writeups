@@ -1,4 +1,4 @@
-# Usage: python3 solve_ch1_fsk.py auditorium_ambient.wav
+# Usage: python3 solve.py auditorium_ambient.wav
 import wave, sys, numpy as np
 w = wave.open(sys.argv[1]); sr = w.getframerate()
 x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(float)

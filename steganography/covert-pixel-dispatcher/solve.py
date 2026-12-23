@@ -1,4 +1,4 @@
-# Usage: python3 solve_ch3_lsb.py profile_avatar.png   (needs Pillow)
+# Usage: python3 solve.py profile_avatar.png   (needs Pillow)
 import sys, zlib, random
 from PIL import Image
 p = sys.argv[1]; d = open(p, 'rb').read()
